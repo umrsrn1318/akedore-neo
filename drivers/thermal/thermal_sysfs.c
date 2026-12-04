@@ -375,8 +375,16 @@ trip_point_hyst_store(struct device *dev, struct device_attribute *attr,
 	 */
 	ret = tz->ops->set_trip_hyst(tz, trip, temperature);
 
+	/*
+	 * Re-read the sensor and notify, as trip_point_temp_store() does.
+	 * thermal-engine re-arms only the hysteresis when its own reading is
+	 * still above the threshold that just fired. With the temperature of
+	 * that event thermal_zone_set_trips() left the low trip off, and the
+	 * cool-down was never reported: the charge limit stayed at a
+	 * hot level on a cool phone.
+	 */
 	if (!ret)
-		thermal_zone_set_trips(tz);
+		thermal_zone_device_update(tz, THERMAL_EVENT_UNSPECIFIED);
 
 	return ret ? ret : count;
 }
