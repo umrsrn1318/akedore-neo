@@ -366,8 +366,16 @@ struct vfs_ns_cap_data {
 
 #define CAP_AUDIT_READ		37
 
+/*
+ * Added in v5.8 and v5.9. This kernel does not check them: the operations
+ * they cover still need CAP_SYS_ADMIN. They exist so that user space can
+ * read and drop them.
+ */
+#define CAP_PERFMON		38
+#define CAP_BPF			39
+#define CAP_CHECKPOINT_RESTORE	40
 
-#define CAP_LAST_CAP         CAP_AUDIT_READ
+#define CAP_LAST_CAP         CAP_CHECKPOINT_RESTORE
 
 #define cap_valid(x) ((x) >= 0 && (x) <= CAP_LAST_CAP)
 
