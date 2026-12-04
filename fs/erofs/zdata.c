@@ -7,6 +7,7 @@
 #include "compress.h"
 #include <linux/prefetch.h>
 #include <linux/cpuhotplug.h>
+#include <uapi/linux/sched/types.h>
 #include <trace/events/erofs.h>
 
 /*
@@ -149,10 +150,11 @@ static struct kthread_worker *erofs_init_percpu_worker(int cpu)
 
 	if (IS_ERR(worker))
 		return worker;
-	if (IS_ENABLED(CONFIG_EROFS_FS_PCPU_KTHREAD_HIPRI))
-		sched_set_fifo_low(worker->task);
-	else
-		sched_set_normal(worker->task, 0);
+	if (IS_ENABLED(CONFIG_EROFS_FS_PCPU_KTHREAD_HIPRI)) {
+		static const struct sched_param param = { .sched_priority = 1 };
+
+		sched_setscheduler_nocheck(worker->task, SCHED_FIFO, &param);
+	}
 	return worker;
 }
 
