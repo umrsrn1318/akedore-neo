@@ -274,6 +274,42 @@ static const struct of_device_id cam_sensor_driver_dt_match[] = {
 	{}
 };
 
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+#include <linux/gpio.h>
+
+/*
+ * Drive the slot's reset/VANA/VDIG enable lines low once at boot.
+ * Nothing in the DT sets them before the first power-up (pm8998 gpio 11,
+ * the rear VDIG enable, has a pinctrl state but no consumer), so they keep
+ * whatever level the previous OS, recovery or PMIC reset left. With a rail
+ * half on the rear EEPROM reads 0xff, CamX then never runs the sensor
+ * power-up that would reset it, and the main camera is gone until a full
+ * power cut. Levels found are logged to debug such boots.
+ */
+static void cam_sensor_park_gpios(struct cam_sensor_ctrl_t *s_ctrl)
+{
+	struct msm_camera_gpio_num_info *g =
+		s_ctrl->sensordata->power_info.gpio_num_info;
+	static const int seq[] = { SENSOR_RESET, SENSOR_VANA, SENSOR_VDIG };
+	int lvl[ARRAY_SIZE(seq)];
+	int i;
+
+	if (!g)
+		return;
+	for (i = 0; i < ARRAY_SIZE(seq); i++) {
+		lvl[i] = -1;
+		if (!g->valid[seq[i]])
+			continue;
+		lvl[i] = gpio_get_value_cansleep(g->gpio_num[seq[i]]);
+		if (!gpio_request_one(g->gpio_num[seq[i]], GPIOF_OUT_INIT_LOW,
+				"cam_park"))
+			gpio_free(g->gpio_num[seq[i]]);
+	}
+	CAM_INFO(CAM_SENSOR, "slot %d boot park: reset %d vana %d vdig %d",
+		s_ctrl->soc_info.index, lvl[0], lvl[1], lvl[2]);
+}
+#endif
+
 static int32_t cam_sensor_driver_platform_probe(
 	struct platform_device *pdev)
 {
@@ -309,6 +345,9 @@ static int32_t cam_sensor_driver_platform_probe(
 
 	/* Fill platform device id*/
 	pdev->id = soc_info->index;
+#if defined(CONFIG_MACH_XIAOMI_SDM845)
+	cam_sensor_park_gpios(s_ctrl);
+#endif
 
 	rc = cam_sensor_init_subdev_params(s_ctrl);
 	if (rc)
