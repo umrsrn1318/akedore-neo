@@ -435,10 +435,10 @@
 };
 
 /*
- * Akedore-NEO OC (Miru-Setsuna 835 table, 2026-12-03): 835 MHz at TURBO_L1 (the highest SD845 GX corner, no
+ * Akedore-NEO OC (Miru-Setsuna table at 803, 2026-12-03): 803 MHz at TURBO_L1 (the highest SD845 GX corner, no
  * extra voltage), 710 MHz kept at TURBO_L1 (stock voltage, unlike Miru's undervolt) so a 710 cap via sysfs is the
  * stock behaviour, 675 dropped, a 160 MHz MIN_SVS idle level, Miru's bus votes for 710/596/520. gpucc ftbl/rate_max
- * carry 160 and 835. Thermal: SoC trips + LMH unchanged; userspace caps by frequency.
+ * carry 160 and 803. Thermal: SoC trips + LMH unchanged; userspace caps by frequency.
  */
 &msm_gpu {
 	qcom,initial-pwrlevel = <7>;
@@ -446,7 +446,7 @@
 	qcom,gpu-pwrlevels {
 		qcom,gpu-pwrlevel@0 {
 			reg = <0>;
-			qcom,gpu-freq = <835000000>;
+			qcom,gpu-freq = <803000000>;
 			qcom,level = <RPMH_REGULATOR_LEVEL_TURBO_L1>;
 
 			qcom,bus-freq = <12>;
