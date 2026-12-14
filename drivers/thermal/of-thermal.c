@@ -140,7 +140,8 @@ static int of_thermal_get_temp(struct thermal_zone_device *tz,
 	int agg_temp = 0;
 
 	if (data->mode == THERMAL_DEVICE_DISABLED) {
-		*temp = THERMAL_TEMP_INVALID;
+		*temp = tz->tzp->tracks_low ? THERMAL_TEMP_INVALID_LOW :
+					      THERMAL_TEMP_INVALID;
 		return 0;
 	}
 
@@ -639,6 +640,14 @@ static int of_thermal_aggregate_trip_types(struct thermal_zone_device *tz,
 				continue;
 
 			tt = data->trips[trip].temperature;
+			if (zone->tzp->tracks_low) {
+				if (tt < temp && tt > min)
+					min = tt;
+				th = tt + data->trips[trip].hysteresis;
+				if (th > temp && th < max)
+					max = th;
+				continue;
+			}
 			if (tt > temp && tt < max)
 				max = tt;
 			th = tt - data->trips[trip].hysteresis;
@@ -664,6 +673,15 @@ static bool of_thermal_is_trips_triggered(struct thermal_zone_device *tz,
 	last_temp = tz->temperature;
 	for (trip = 0; trip < data->ntrips; trip++) {
 		tt = data->trips[trip].temperature;
+		if (tz->tzp->tracks_low) {
+			th = tt + data->trips[trip].hysteresis;
+			if ((temp <= tt && last_temp > tt) ||
+			    (temp >= th && last_temp < th)) {
+				triggered = true;
+				break;
+			}
+			continue;
+		}
 		if (temp >= tt && last_temp < tt) {
 			triggered = true;
 			break;
@@ -1878,6 +1896,7 @@ int __init of_parse_thermal_zones(void)
 		/* these two are left for temperature drivers to use */
 		tzp->slope = tz->coeff[0];
 		tzp->offset = tz->coeff[1];
+		tzp->tracks_low = of_property_read_bool(child, "tracks-low");
 #else
 		tzp->slope = tz->slope;
 		tzp->offset = tz->offset;
