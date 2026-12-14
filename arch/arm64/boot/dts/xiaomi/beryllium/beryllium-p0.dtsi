@@ -435,10 +435,8 @@
 };
 
 /*
- * Akedore-NEO OC (Miru-Setsuna table at 803, 2026-12-03): 803 MHz at TURBO_L1 (the highest SD845 GX corner, no
- * extra voltage), 710 MHz kept at TURBO_L1 (stock voltage, unlike Miru's undervolt) so a 710 cap via sysfs is the
- * stock behaviour, 675 dropped, a 160 MHz MIN_SVS idle level, Miru's bus votes for 710/596/520. gpucc ftbl/rate_max
- * carry 160 and 803. Thermal: SoC trips + LMH unchanged; userspace caps by frequency.
+ * GPU table based on the one from Miru-Setsuna: 803 and 710 MHz at TURBO_L1,
+ * 675 MHz dropped and a 160 MHz idle level added.
  */
 &msm_gpu {
 	qcom,initial-pwrlevel = <7>;
@@ -537,10 +535,8 @@
 };
 
 /*
- * TLMM 0-3 and 81-84 are QUP pins owned by TrustZone (same ranges as
- * mainline sdm845/beryllium). Without this, reading /sys/kernel/debug/gpio
- * (msm_gpio_dbg_show, e.g. from dumpstate or a kernel manager app) touches
- * their registers -> asynchronous SError -> kernel panic + reboot.
+ * TLMM 0-3 and 81-84 are QUP pins owned by TrustZone. Touching their
+ * registers, e.g. by reading /sys/kernel/debug/gpio, ends in an SError.
  */
 &tlmm {
 	gpio-reserved-ranges = <0 4>, <81 4>;
