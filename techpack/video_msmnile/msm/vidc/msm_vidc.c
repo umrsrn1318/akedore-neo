@@ -539,6 +539,7 @@ int msm_vidc_qbuf(void *instance, struct v4l2_buffer *b)
 		dprintk(VIDC_ERR,
 			"%s: %x: in flush, discarding qbuf, type %u, index %u\n",
 			__func__, hash32_ptr(inst->session), b->type, b->index);
+		mutex_unlock(&q->lock);
 		return -EINVAL;
 	}
 
