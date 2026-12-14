@@ -193,6 +193,10 @@ int smb2_iio_get_prop(struct smb_charger *chg, int channel, int *val)
 		*val = get_client_vote_locked(chg->fcc_votable,
 				QNOVO_VOTER);
 		break;
+	case PSY_IIO_MAIN_FCC_MAX:
+		/* no separate limit for the main charger */
+		*val = -EINVAL;
+		break;
 
 #if defined(CONFIG_SOMC_CHARGER_EXTENSION)
 	/* USB */
