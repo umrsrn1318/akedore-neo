@@ -294,6 +294,26 @@ int smb2_iio_set_prop(struct smb_charger *chg, int channel, int val)
 			vote(chg->disable_power_role_switch, MOISTURE_VOTER,
 			     val > 0, 0);
 			break;
+		/*
+		 * Only the USB settings need a cable. In 4.19 each power supply
+		 * had its own setter; refusing all of them here also refused the
+		 * charge current, voltage and input limits voted while unplugged,
+		 * and the votables do not send an unchanged value again.
+		 */
+		case PSY_IIO_VOLTAGE_MAX:
+		case PSY_IIO_CONSTANT_CHARGE_CURRENT_MAX:
+		case PSY_IIO_CURRENT_MAX:
+		case PSY_IIO_PARALLEL_DISABLE:
+		case PSY_IIO_CHARGE_QNOVO_ENABLE:
+		case PSY_IIO_VOLTAGE_QNOVO:
+		case PSY_IIO_CURRENT_QNOVO:
+		case PSY_IIO_STEP_CHARGING_ENABLED:
+		case PSY_IIO_SW_JEITA_ENABLED:
+		case PSY_IIO_SET_SHIP_MODE:
+		case PSY_IIO_DP_DM:
+		case PSY_IIO_INPUT_CURRENT_LIMITED:
+		case PSY_IIO_DIE_HEALTH:
+			goto set;
 		default:
 			rc = -EINVAL;
 			break;
@@ -302,6 +322,7 @@ int smb2_iio_set_prop(struct smb_charger *chg, int channel, int val)
 		return rc;
 	}
 
+set:
 	switch (channel) {
 	/* USB */
 	case PSY_IIO_PD_CURRENT_MAX:
