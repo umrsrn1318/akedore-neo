@@ -2778,10 +2778,10 @@ static int smblib_therm_charging(struct smb_charger *chg)
 		return 0;
 
 	switch (chg->pd_active ? POWER_SUPPLY_TYPE_USB_PD : chg->real_charger_type) {
-	case POWER_SUPPLY_TYPE_USB_HVDCP:
+	case QTI_POWER_SUPPLY_TYPE_USB_HVDCP:
 		icl_ua = chg->thermal_mitigation_qc2[level];
 		break;
-	case POWER_SUPPLY_TYPE_USB_HVDCP_3:
+	case QTI_POWER_SUPPLY_TYPE_USB_HVDCP_3:
 		icl_ua = chg->thermal_mitigation_qc3[level];
 		break;
 	case POWER_SUPPLY_TYPE_USB_PD:
