@@ -10,8 +10,8 @@ Akedore-NEO kernel 5.4 for POCO F1 (beryllium)
 Builds
 ------
 
-  KSU-SUSFS  ReSukiSU v4.2.0-rc3 (35171) with SUSFS v2.3.0,
-             NoMount v2.3 built in
+  KSU-SUSFS  BakaSU v1.0.0 (KernelSU uapi 7) with SUSFS, root paths
+             and the ROM's own init binds hidden from the kernel
   NoSU       no root (for Magisk or no root)
 
   Standard   GPU stock 710 MHz          branch akedore-neo
@@ -55,8 +55,9 @@ Notes
 -----
 
   - AOD keeps the phone awake (the panel is an LCD), so it uses battery.
-  - NoMount (KSU-SUSFS build): flash the NoMount module in the root
-    manager for mount-free module installs and cleaner root hiding.
+  - KSU-SUSFS build: root and the ROM's init bind mounts are hidden in the
+    kernel, so banking works with no module flashed, and on a non-root
+    install too. /proc/cmdline reports a locked bootloader.
   - Build: ./build_akedore.sh [ksu|nosu], needs clang and lld.
 
 Credits
@@ -70,10 +71,9 @@ Credits
   Sourav (AtomX)              5.4 config reference
   Miru-Setsuna                GPU overclock table
   tiann, backslashxx          KernelSU
-  ReSukiSU team               ReSukiSU
+  BakaSU / ReSukiSU team      BakaSU, ReSukiSU
   KernelSU-Next team          input and init.rc hooks
   simonpunk                   SUSFS
-  maxsteeel                   NoMount
   LineageOS / Bruno Martins   warm reboot
   Andrii Nakryiko, Martin KaFai Lau, Stanislav Fomichev
                               upstream BPF backports
