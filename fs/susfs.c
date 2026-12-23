@@ -2,6 +2,7 @@
 #include <linux/cred.h>
 #include <linux/fs.h>
 #include <linux/slab.h>
+#include <linux/limits.h>
 #include <linux/seq_file.h>
 #include <linux/printk.h>
 #include <linux/namei.h>
@@ -165,6 +166,25 @@ static void susfs_run_sus_path_loop(void) {
 						cursor->target_pathname, inode->i_ino, inode->i_mapping->flags);
 			}
 			path_put(&path);
+		}
+	}
+	/* Flag the standard root markers directly on every app spawn. The uapi-7
+	 * driver no longer registers them against this 2.3.0 core, so do it here;
+	 * susfs_is_inode_sus_path then hides them from umounted apps. */
+	{
+		static const char * const fs_builtin_sus[] = {
+			"/data/adb", "/data/adb/modules", "/data/adb/modules_update", "/data/adb/ksu",
+			"/data/adb/ksud", "/data/adb/tricky_store", "/data/adb/service.d",
+			"/debug_ramdisk", "/system/bin/su", "/system/xbin/su", "/sbin/su",
+		};
+		size_t bi;
+		for (bi = 0; bi < ARRAY_SIZE(fs_builtin_sus); bi++) {
+			if (!kern_path(fs_builtin_sus[bi], 0, &path)) {
+				inode = d_backing_inode(path.dentry);
+				if (inode && inode->i_mapping)
+					set_bit(AS_FLAGS_SUS_PATH, &inode->i_mapping->flags);
+				path_put(&path);
+			}
 		}
 	}
 	srcu_read_unlock(&susfs_srcu_sus_path_loop, srcu_idx);
@@ -1123,6 +1143,24 @@ out_copy_to_user:
 	}
 	SUSFS_LOGI("CMD_SUSFS_ADD_SUS_MAP -> ret: %d\n", info.err);
 }
+
+/* Hide any mapping backed by a file under /data/adb from an umounted app's
+ * /proc/pid/maps and smaps, so module libraries stay out of sight. */
+bool susfs_vma_is_sus_data_adb(struct file *file) {
+	char *buf, *p;
+	bool ret = false;
+
+	if (!file)
+		return false;
+	buf = kmalloc(PATH_MAX, GFP_KERNEL);
+	if (!buf)
+		return false;
+	p = d_path(&file->f_path, buf, PATH_MAX);
+	if (!IS_ERR(p) && !strncmp(p, "/data/adb/", 10))
+		ret = true;
+	kfree(buf);
+	return ret;
+}
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 
 /* susfs avc log spoofing */
@@ -1457,6 +1495,16 @@ static void susfs_run_extra_works(struct work_struct *work) {
 	susfs_run_sus_path_loop();
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 }
+
+/* The uapi-7 driver calls these 2.4.0 entry points; the 2.3.0 core has none.
+ * No-ops keep the 2.3.0 behaviour (sus_path hides for every non-root process,
+ * no per-uid filter or sus_type). The int returns are ignored by the caller. */
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+void susfs_set_sus_path_uid_filter(void __user **user_info) { }
+void susfs_parse_sus_path_app_strings(void) { }
+#endif
+int susfs_add_sus_type(const char *secctx, u32 type_value) { return 0; }
+int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u32 c_type, u32 orig_avd) { return 0; }
 
 /* susfs_init */
 void susfs_init(void) {\
