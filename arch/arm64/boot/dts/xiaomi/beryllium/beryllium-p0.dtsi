@@ -183,6 +183,43 @@
 	qcom,fcc-hot-temp-delta = <1400000>;
 	qcom,fcc-cool-temp-delta = <1960000>;
 	qcom,auto-recharge-soc;
+	/* sw-jeita turns hw jeita off, step-chg needs the profile */
+	qcom,battery-data = <&mtp_batterydata>;
+	/* step-chg also reads the last three; fg gen3 has no voltage_avg */
+	io-channels = <&pmi8998_rradc 8>,
+		      <&pmi8998_rradc 10>,
+		      <&pmi8998_rradc 3>,
+		      <&pmi8998_rradc 4>,
+		      <&pmi8998_fg PSY_IIO_DEBUG_BATTERY>,
+		      <&pmi8998_fg PSY_IIO_CAPACITY>,
+		      <&pmi8998_fg PSY_IIO_VOLTAGE_NOW>,
+		      <&pmi8998_fg PSY_IIO_CURRENT_NOW>,
+		      <&pmi8998_fg PSY_IIO_CHARGE_FULL>,
+		      <&pmi8998_fg PSY_IIO_CHARGE_COUNTER>,
+		      <&pmi8998_fg PSY_IIO_CYCLE_COUNT>,
+		      <&pmi8998_fg PSY_IIO_CHARGE_FULL_DESIGN>,
+		      <&pmi8998_fg PSY_IIO_TIME_TO_FULL_NOW>,
+		      <&pmi8998_fg PSY_IIO_TEMP>,
+		      <&pmi8998_fg PSY_IIO_RESISTANCE_ID>,
+		      <&pmi8998_fg PSY_IIO_VOLTAGE_OCV>,
+		      <&pmi8998_fg PSY_IIO_VOLTAGE_NOW>;
+	io-channel-names = "charger_temp",
+			   "charger_temp_max",
+			   "usbin_i",
+			   "usbin_v",
+			   "debug_battery",
+			   "capacity",
+			   "voltage_now",
+			   "current_now",
+			   "charge_full",
+			   "charge_counter",
+			   "cycle_count",
+			   "charge_full_design",
+			   "time_to_full_now",
+			   "temp",
+			   "resistance_id",
+			   "voltage_ocv",
+			   "voltage_avg";
 	qcom,sw-jeita-enable;
 	qcom,dynamic-fv-enable;
 	qcom,thermal-mitigation
