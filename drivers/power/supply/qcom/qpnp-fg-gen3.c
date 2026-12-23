@@ -608,6 +608,52 @@ static int fg_get_battery_temp(struct fg_dev *fg, int *val)
 	return 0;
 }
 
+/*
+ * The beryllium battery thermistor sits in the pack's current path and reads
+ * up to 6.5 C high at 2.4 A, lagging about 18 s behind the current. Subtract
+ * k * I^2 through the same lag so PSY_IIO_TEMP follows the cell. Off at 55 C.
+ */
+static int batt_temp_comp_k = 12;	/* deci-degC per A^2, 0 = off */
+module_param(batt_temp_comp_k, int, 0644);
+static int batt_temp_comp_max = 80;	/* deci-degC */
+module_param(batt_temp_comp_max, int, 0644);
+
+#define BATT_TEMP_COMP_TAU_MS	18000
+#define BATT_TEMP_COMP_HOT	550
+
+static int fg_get_batt_temp_comp(struct fg_dev *fg, int *val)
+{
+	static int comp;
+	static unsigned long last;
+	int rc, raw, ua, ma, target;
+	unsigned int dt;
+	u8 buf[2];
+
+	rc = fg_read(fg, BATT_INFO_BATT_TEMP_LSB(fg), buf, 2);
+	if (rc < 0)
+		return rc;
+	raw = ((buf[1] & BATT_TEMP_MSB_MASK) << 8) |
+		(buf[0] & BATT_TEMP_LSB_MASK);
+	raw = raw * 25 / 10 - 2730;	/* keep the 0.25 K steps */
+
+	if (fg_get_battery_current(fg, &ua) < 0)
+		ua = 0;
+	ma = abs(ua) / 1000;
+	target = clamp(ma * ma / 1000 * batt_temp_comp_k / 1000, 0,
+		       batt_temp_comp_max);
+
+	dt = jiffies_to_msecs(jiffies - last);
+	last = jiffies;
+	if (dt >= 5 * BATT_TEMP_COMP_TAU_MS)
+		comp = target;
+	else
+		comp += (target - comp) * (int)dt /
+			(BATT_TEMP_COMP_TAU_MS + (int)dt);
+
+	*val = raw >= BATT_TEMP_COMP_HOT ? raw : raw - comp;
+	return 0;
+}
+
 static bool is_batt_empty(struct fg_dev *fg)
 {
 	struct fg_gen3_chip *chip = container_of(fg, struct fg_gen3_chip, fg);
@@ -4292,7 +4338,7 @@ static int fg_gen3_iio_read_raw(struct iio_dev *indio_dev,
 		rc = fg_get_battery_current(fg, val1);
 		break;
 	case PSY_IIO_TEMP:
-		rc = fg_get_battery_temp(fg, val1);
+		rc = fg_get_batt_temp_comp(fg, val1);
 		break;
 	case PSY_IIO_COLD_TEMP:
 		rc = fg_get_jeita_threshold(fg, JEITA_COLD, val1);
