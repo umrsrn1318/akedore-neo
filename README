@@ -42,6 +42,10 @@ Fixes
     camera open no longer crashes.
   - CPU and GPU reach full speed again (were capped all the time).
   - Xiaomi thermal profiles and charging temperature limit work.
+  - Battery temperature no longer jumps up while fast charging (the
+    sensor sits next to the charge path, the reading is now corrected).
+  - Software JEITA works: above 45 C the battery charges slower and to
+    4.1 V, like stock. Before only the 0 and 60 C hard limits were left.
   - Android 17: BPF ring buffer and the other parts netd needs.
   - Android 17: USB tethering and Wi-Fi hotspot work, also after several
     tethering sessions.
