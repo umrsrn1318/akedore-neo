@@ -188,6 +188,8 @@ struct st_susfs_version {
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 void susfs_add_sus_path(void __user **user_info);
 void susfs_add_sus_path_loop(void __user **user_info);
+void susfs_set_sus_path_uid_filter(void __user **user_info); /* 2.4.0 stub */
+void susfs_parse_sus_path_app_strings(void); /* 2.4.0 stub */
 #endif
 
 /* sus_mount */
@@ -225,8 +227,11 @@ void susfs_add_open_redirect(void __user **user_info);
 /* sus_map */
 #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 void susfs_add_sus_map(void __user **user_info);
+bool susfs_vma_is_sus_data_adb(struct file *file);
 #endif
 
+int susfs_add_sus_type(const char *secctx, u32 type_value); /* 2.4.0 stub */
+int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u32 c_type, u32 orig_avd); /* 2.4.0 stub */
 void susfs_set_avc_log_spoofing(void __user **user_info);
 
 void susfs_get_enabled_features(void __user **user_info);

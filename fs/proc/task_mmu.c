@@ -364,6 +364,10 @@ extern int susfs_open_redirect_spoof_show_map_vma_srcu(struct inode *inode, unsi
 extern bool nomount_spoof_mmap_metadata(struct inode *inode, dev_t *dev, unsigned long *ino);
 #endif
 
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+extern bool susfs_vma_is_sus_data_adb(struct file *file);
+#endif
+
 static void
 show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
 {
@@ -375,6 +379,12 @@ show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
 	unsigned long start, end;
 	dev_t dev = 0;
 	const char *name = NULL;
+
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+	if (file && susfs_is_current_proc_umounted_app() &&
+	    susfs_vma_is_sus_data_adb(file))
+		return;
+#endif
 
 	if (file) {
 		struct inode *inode = file_inode(vma->vm_file);
@@ -937,6 +947,9 @@ static void show_smap_vma(struct seq_file *m, void *v)
 #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 	if (vma->vm_file) {
 		if (SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
+			return;
+		if (susfs_is_current_proc_umounted_app() &&
+		    susfs_vma_is_sus_data_adb(vma->vm_file))
 			return;
 	}
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
