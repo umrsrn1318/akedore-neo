@@ -3338,18 +3338,20 @@ reg_update_usable_chan_resp(struct wlan_objmgr_pdev *pdev,
 	struct ch_params ch_params = {0};
 	int index = *count;
 
-	for (i = 0; i < len; i++) {
+	/* res_msg holds NUM_CHANNELS entries; a PCL can repeat a freq */
+	for (i = 0; i < len && index < NUM_CHANNELS; i++) {
 		/* In case usable channels are required for multiple filter
 		 * mask, Some frequencies may present in res_msg . To avoid
 		 * frequency duplication, only mode mask is updated for
 		 * existing freqency.
 		 */
-		if (is_freq_present_in_resp_list(pcl_ch[i], res_msg, *count))
+		if (is_freq_present_in_resp_list(pcl_ch[i], res_msg, index))
 			continue;
 
 		if (!(band_mask & 1 << wlan_reg_freq_to_band(pcl_ch[i])))
 			continue;
 
+		qdf_mem_zero(&ch_params, sizeof(ch_params));
 		ch_params.ch_width = CH_WIDTH_MAX;
 		reg_set_channel_params_for_freq(
 				pdev,
@@ -3750,6 +3752,8 @@ reg_add_usable_channel_to_resp(struct wlan_objmgr_pdev *pdev,
 
 	for (chan_enum = 0; chan_enum < *count &&
 	     chan_enum < NUM_CHANNELS; chan_enum++) {
+		/* stale seg1 from the last freq turns this one into 80+80 */
+		qdf_mem_zero(&ch_params, sizeof(ch_params));
 		ch_params.ch_width = CH_WIDTH_MAX;
 		reg_set_channel_params_for_freq(
 				pdev,
