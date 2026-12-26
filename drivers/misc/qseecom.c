@@ -1439,6 +1439,10 @@ static int qseecom_vaddr_map(int ion_fd,
 		goto err;
 	}
 
+	if (new_sgt->nents > 1)
+		pr_warn("qseecom_vaddr_map: non-contiguous sg_table (nents=%u) for ion_fd %d\n",
+			new_sgt->nents, ion_fd);
+
 	*paddr = sg_dma_address(new_sgt->sgl);
 	*sb_length = new_sgt->sgl->length;
 
@@ -2945,7 +2949,10 @@ static int qseecom_load_app(struct qseecom_dev_handle *data, void __user *argp)
 		ret = qseecom_scm_call(SCM_SVC_TZSCHEDULER, 1, cmd_buf,
 			cmd_len, &resp, sizeof(resp));
 		if (ret) {
-			pr_err("scm_call to load app failed\n");
+			pr_err("scm_call to load app (%s) failed: ret=%d resp.result=0x%x resp.type=0x%x pa=%pa len=%zu mdt=%u img=%u\n",
+			       load_img_req.img_name, ret, resp.result,
+			       resp.resp_type, &pa, len,
+			       load_img_req.mdt_len, load_img_req.img_len);
 			ret = -EINVAL;
 			goto loadapp_err;
 		}
