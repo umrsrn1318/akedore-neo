@@ -16,6 +16,7 @@
  * PERFORMANCE OF THIS SOFTWARE.
  */
 
+#include <linux/stddef.h>
 #include <osdep.h>
 #include "wmi.h"
 #include "wmi_unified_priv.h"
@@ -1024,8 +1025,10 @@ static QDF_STATUS extract_gtk_rsp_event_tlv(wmi_unified_t wmi_handle,
 		return QDF_STATUS_E_INVAL;
 	}
 
-	if (len < sizeof(WMI_GTK_OFFLOAD_STATUS_EVENT_fixed_param)) {
-		wmi_err("Invalid length for GTK status");
+	/* Older WCN3990 firmware omits trailing igtk/gtk/bigtk fields */
+	if (len < offsetof(WMI_GTK_OFFLOAD_STATUS_EVENT_fixed_param,
+			   replay_counter) + GTK_REPLAY_COUNTER_BYTES) {
+		wmi_err("Invalid length for GTK status: %u", len);
 		return QDF_STATUS_E_INVAL;
 	}
 

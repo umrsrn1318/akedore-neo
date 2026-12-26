@@ -2843,6 +2843,9 @@ wlan_mlme_cfg_set_vht_chan_width(struct wlan_objmgr_psoc *psoc, uint8_t value)
 	if (!mlme_obj)
 		return QDF_STATUS_E_FAILURE;
 
+	/* WCN3990 on beryllium is 2x2 80 MHz; disallow VHT160/80+80 */
+	if (value > VHT_CAP_NO_160M_SUPP)
+		value = VHT_CAP_NO_160M_SUPP;
 	mlme_obj->cfg.vht_caps.vht_cap_info.supp_chan_width = value;
 	if (value == VHT_CAP_160_AND_80P80_SUPP ||
 	    value == VHT_CAP_160_SUPP) {
