@@ -4925,19 +4925,13 @@ wma_update_target_vht_cap(struct target_psoc_info *tgt_hdl,
 		cfg->vht_max_mpdu = 0;
 
 
-	if (vht_cap_info & WMI_VHT_CAP_CH_WIDTH_80P80_160MHZ) {
-		cfg->supp_chan_width = 1 << eHT_CHANNEL_WIDTH_80P80MHZ;
-		cfg->supp_chan_width |= 1 << eHT_CHANNEL_WIDTH_160MHZ;
-	} else if (vht_cap_info & WMI_VHT_CAP_CH_WIDTH_160MHZ) {
-		cfg->supp_chan_width = 1 << eHT_CHANNEL_WIDTH_160MHZ;
-	} else {
-		cfg->supp_chan_width = 1 << eHT_CHANNEL_WIDTH_80MHZ;
-	}
+	/* WCN3990 on beryllium is 2x2 80 MHz; VHT160 causes 100% unicast TX NACK */
+	cfg->supp_chan_width = 1 << eHT_CHANNEL_WIDTH_80MHZ;
 
 	cfg->vht_rx_ldpc = vht_cap_info & WMI_VHT_CAP_RX_LDPC;
 
 	cfg->vht_short_gi_80 = vht_cap_info & WMI_VHT_CAP_SGI_80MHZ;
-	cfg->vht_short_gi_160 = vht_cap_info & WMI_VHT_CAP_SGI_160MHZ;
+	cfg->vht_short_gi_160 = 0;
 
 	cfg->vht_tx_stbc = vht_cap_info & WMI_VHT_CAP_TX_STBC;
 
@@ -5159,20 +5153,11 @@ static void wma_derive_ext_vht_cap(
 		else
 			vht_cap->vht_max_mpdu = 0;
 
-		if (value & WMI_VHT_CAP_CH_WIDTH_80P80_160MHZ) {
-			vht_cap->supp_chan_width =
-				1 << eHT_CHANNEL_WIDTH_80P80MHZ;
-			vht_cap->supp_chan_width |=
-				1 << eHT_CHANNEL_WIDTH_160MHZ;
-		} else if (value & WMI_VHT_CAP_CH_WIDTH_160MHZ) {
-			vht_cap->supp_chan_width =
-				1 << eHT_CHANNEL_WIDTH_160MHZ;
-		} else {
-			vht_cap->supp_chan_width = 1 << eHT_CHANNEL_WIDTH_80MHZ;
-		}
+		/* WCN3990 on beryllium is 2x2 80 MHz; cap to 80 MHz */
+		vht_cap->supp_chan_width = 1 << eHT_CHANNEL_WIDTH_80MHZ;
 		vht_cap->vht_rx_ldpc = value & WMI_VHT_CAP_RX_LDPC;
 		vht_cap->vht_short_gi_80 = value & WMI_VHT_CAP_SGI_80MHZ;
-		vht_cap->vht_short_gi_160 = value & WMI_VHT_CAP_SGI_160MHZ;
+		vht_cap->vht_short_gi_160 = 0;
 		vht_cap->vht_tx_stbc = value & WMI_VHT_CAP_TX_STBC;
 		vht_cap->vht_rx_stbc =
 			(value & WMI_VHT_CAP_RX_STBC_1SS) |
@@ -5195,22 +5180,15 @@ static void wma_derive_ext_vht_cap(
 			tmp = 0;
 		vht_cap->vht_max_mpdu = QDF_MIN(vht_cap->vht_max_mpdu, tmp);
 
-		if ((value & WMI_VHT_CAP_CH_WIDTH_80P80_160MHZ)) {
-			tmp = (1 << eHT_CHANNEL_WIDTH_80P80MHZ) |
-				(1 << eHT_CHANNEL_WIDTH_160MHZ);
-		} else if (value & WMI_VHT_CAP_CH_WIDTH_160MHZ) {
-			tmp = 1 << eHT_CHANNEL_WIDTH_160MHZ;
-		} else {
-			tmp = 1 << eHT_CHANNEL_WIDTH_80MHZ;
-		}
+		/* WCN3990 on beryllium is 2x2 80 MHz; cap to 80 MHz */
+		tmp = 1 << eHT_CHANNEL_WIDTH_80MHZ;
 		vht_cap->supp_chan_width =
 			QDF_MAX(vht_cap->supp_chan_width, tmp);
 		vht_cap->vht_rx_ldpc = QDF_MIN(vht_cap->vht_rx_ldpc,
 						value & WMI_VHT_CAP_RX_LDPC);
 		vht_cap->vht_short_gi_80 = QDF_MAX(vht_cap->vht_short_gi_80,
 						value & WMI_VHT_CAP_SGI_80MHZ);
-		vht_cap->vht_short_gi_160 = QDF_MAX(vht_cap->vht_short_gi_160,
-						value & WMI_VHT_CAP_SGI_160MHZ);
+		vht_cap->vht_short_gi_160 = 0;
 		vht_cap->vht_tx_stbc = QDF_MAX(vht_cap->vht_tx_stbc,
 						value & WMI_VHT_CAP_TX_STBC);
 		vht_cap->vht_rx_stbc = QDF_MIN(vht_cap->vht_rx_stbc,

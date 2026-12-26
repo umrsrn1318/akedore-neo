@@ -3619,10 +3619,8 @@ uint32_t wma_get_vht_ch_width(void)
 		return fw_ch_wd;
 
 	vht_cap_info = target_if_get_vht_cap_info(tgt_hdl);
-	if (vht_cap_info & WMI_VHT_CAP_CH_WIDTH_80P80_160MHZ)
-		fw_ch_wd = WNI_CFG_VHT_CHANNEL_WIDTH_80_PLUS_80MHZ;
-	else if (vht_cap_info & WMI_VHT_CAP_CH_WIDTH_160MHZ)
-		fw_ch_wd = WNI_CFG_VHT_CHANNEL_WIDTH_160MHZ;
+	/* WCN3990 on beryllium is 2x2 80 MHz; cap reported FW width to 80 MHz */
+	(void)vht_cap_info;
 
 	return fw_ch_wd;
 }
