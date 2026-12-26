@@ -118,7 +118,7 @@ static int ion_cma_allocate(struct ion_heap *heap, struct ion_buffer *buffer,
 		    (!hlos_accessible_buffer(buffer)) ||
 		    (!ion_buffer_cached(buffer)))
 			ion_pages_sync_for_device(dev, pages, size,
-						  DMA_BIDIRECTIONAL);
+						  DMA_FROM_DEVICE);
 	}
 
 	table = kmalloc(sizeof(*table), GFP_KERNEL);

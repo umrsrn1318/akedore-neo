@@ -931,8 +931,8 @@ static void mlme_init_vht_cap_cfg(struct wlan_objmgr_psoc *psoc,
 			cfg_get(psoc, CFG_RX_LDPC_ENABLE);
 	vht_cap_info->short_gi_80mhz =
 			cfg_get(psoc, CFG_SHORT_GI_40MHZ);
-	vht_cap_info->short_gi_160mhz =
-			cfg_get(psoc, CFG_SHORT_GI_40MHZ);
+	/* WCN3990 on beryllium is 2x2 80 MHz; disable 160 MHz SGI */
+	vht_cap_info->short_gi_160mhz = 0;
 	vht_cap_info->tx_stbc =
 			cfg_get(psoc, CFG_TX_STBC_ENABLE);
 	vht_cap_info->rx_stbc =
@@ -950,6 +950,9 @@ static void mlme_init_vht_cap_cfg(struct wlan_objmgr_psoc *psoc,
 			cfg_get(psoc, CFG_VHT_AMPDU_LEN_EXPONENT);
 	vht_cap_info->channel_width =
 			cfg_get(psoc, CFG_VHT_CHANNEL_WIDTH);
+	/* WCN3990 on beryllium is 2x2 80 MHz; clamp INI value to eHT_CHANNEL_WIDTH_80MHZ (2) */
+	if (vht_cap_info->channel_width > 2)
+		vht_cap_info->channel_width = 2;
 	vht_cap_info->rx_mcs =
 			cfg_get(psoc, CFG_VHT_ENABLE_RX_MCS_8_9);
 	vht_cap_info->tx_mcs =

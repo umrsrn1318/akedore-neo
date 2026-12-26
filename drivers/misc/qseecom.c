@@ -1234,12 +1234,10 @@ static int qseecom_dmabuf_cache_operations(struct dma_buf *dmabuf,
 
 	switch (cache_op) {
 	case QSEECOM_CACHE_CLEAN: /* Doing CLEAN and INVALIDATE */
-		dma_buf_begin_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
-		dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
+		dma_buf_end_cpu_access(dmabuf, DMA_FROM_DEVICE);
 		break;
 	case QSEECOM_CACHE_INVALIDATE:
-		dma_buf_begin_cpu_access(dmabuf, DMA_TO_DEVICE);
-		dma_buf_end_cpu_access(dmabuf, DMA_FROM_DEVICE);
+		dma_buf_begin_cpu_access(dmabuf, DMA_FROM_DEVICE);
 		break;
 	default:
 		pr_err("cache (%d) operation not supported\n",
@@ -1438,6 +1436,10 @@ static int qseecom_vaddr_map(int ion_fd,
 				ion_fd, ret);
 		goto err;
 	}
+
+	if (new_sgt->nents > 1)
+		pr_warn("qseecom_vaddr_map: non-contiguous sg_table (nents=%u) for ion_fd %d\n",
+			new_sgt->nents, ion_fd);
 
 	*paddr = sg_dma_address(new_sgt->sgl);
 	*sb_length = new_sgt->sgl->length;
@@ -2941,13 +2943,48 @@ static int qseecom_load_app(struct qseecom_dev_handle *data, void __user *argp)
 			goto loadapp_err;
 		}
 
+		/* Unconditionally clean+invalidate TA image pages before TZ reads pa */
+		dma_sync_sg_for_device(qseecom.dev, sgt->sgl, sgt->nents,
+				       DMA_FROM_DEVICE);
+
 		/*  SCM_CALL  to load the app and get the app_id back */
-		ret = qseecom_scm_call(SCM_SVC_TZSCHEDULER, 1, cmd_buf,
-			cmd_len, &resp, sizeof(resp));
-		if (ret) {
-			pr_err("scm_call to load app failed\n");
-			ret = -EINVAL;
-			goto loadapp_err;
+		{
+			int load_retries = 0;
+
+			do {
+				ret = qseecom_scm_call(SCM_SVC_TZSCHEDULER, 1,
+					cmd_buf, cmd_len, &resp, sizeof(resp));
+				if (ret != -EINVAL ||
+				    resp.result != QSEOS_RESULT_FAILURE ||
+				    load_retries >= 5)
+					break;
+				load_retries++;
+				mutex_unlock(&app_access_lock);
+				msleep(20);
+				mutex_lock(&app_access_lock);
+				dma_sync_sg_for_device(qseecom.dev, sgt->sgl,
+						       sgt->nents,
+						       DMA_FROM_DEVICE);
+			} while (1);
+
+			if (ret) {
+				unsigned long dmabuf_flags = 0;
+				u32 magic = (vaddr && len >= sizeof(u32)) ?
+					    *(u32 *)vaddr : 0;
+
+				dma_buf_get_flags(dmabuf, &dmabuf_flags);
+				pr_err("scm_call to load app (%s) failed: ret=%d resp.result=0x%x resp.type=0x%x pa=%pa len=%zu mdt=%u img=%u flags=0x%lx magic=0x%08x retries=%d\n",
+				       load_img_req.img_name, ret, resp.result,
+				       resp.resp_type, &pa, len,
+				       load_img_req.mdt_len,
+				       load_img_req.img_len, dmabuf_flags,
+				       magic, load_retries);
+				ret = -EINVAL;
+				goto loadapp_err;
+			}
+			if (load_retries > 0)
+				pr_warn("scm_call to load app (%s) succeeded after %d retries\n",
+					load_img_req.img_name, load_retries);
 		}
 		ret = qseecom_dmabuf_cache_operations(dmabuf,
 						QSEECOM_CACHE_INVALIDATE);
