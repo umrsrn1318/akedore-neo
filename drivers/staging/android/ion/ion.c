@@ -16,10 +16,12 @@
 #include <linux/file.h>
 #include <linux/freezer.h>
 #include <linux/fs.h>
+#include <linux/idr.h>
 #include <linux/kthread.h>
 #include <linux/list.h>
 #include <linux/mm.h>
 #include <linux/mm_types.h>
+#include <linux/mutex.h>
 #include <linux/rbtree.h>
 #include <linux/sched/task.h>
 #include <linux/slab.h>
@@ -170,6 +172,45 @@ static int validate_ioctl_arg(unsigned int cmd, union ion_ioctl_arg *arg)
 	return 0;
 }
 
+#ifdef CONFIG_ION_LEGACY
+struct ion_legacy_client {
+	struct mutex lock;
+	struct idr handles;
+};
+
+static int ion_open(struct inode *inode, struct file *filp)
+{
+	struct ion_legacy_client *client;
+
+	client = kzalloc(sizeof(*client), GFP_KERNEL);
+	if (!client)
+		return -ENOMEM;
+
+	mutex_init(&client->lock);
+	idr_init(&client->handles);
+	filp->private_data = client;
+	return 0;
+}
+
+static int ion_release(struct inode *inode, struct file *filp)
+{
+	struct ion_legacy_client *client = filp->private_data;
+	struct dma_buf *dmabuf;
+	int id;
+
+	if (!client)
+		return 0;
+
+	mutex_lock(&client->lock);
+	idr_for_each_entry(&client->handles, dmabuf, id)
+		dma_buf_put(dmabuf);
+	idr_destroy(&client->handles);
+	mutex_unlock(&client->lock);
+	kfree(client);
+	return 0;
+}
+#endif
+
 static long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 {
 	int ret = 0;
@@ -217,29 +258,97 @@ static long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		data.ion_abi_version = ION_CURRENT_ABI_VERSION;
 		break;
 #ifdef CONFIG_ION_LEGACY
-	/* v1 ABI: handles are dma-buf fds (see ion_legacy.h) */
+	/* v1 ABI: per-client IDR mapping legacy handles to dma_buf refs */
 	case ION_OLD_IOC_ALLOC:
 	{
-		int fd = ion_alloc_fd(data.old_allocation.len,
-				      data.old_allocation.heap_id_mask,
-				      data.old_allocation.flags);
-		if (fd < 0)
-			return fd;
-		data.old_allocation.handle = fd;
+		struct ion_legacy_client *client = filp->private_data;
+		struct dma_buf *dmabuf;
+		int id;
+
+		if (!client)
+			return -EINVAL;
+		dmabuf = ion_dmabuf_alloc(internal_dev,
+					  data.old_allocation.len,
+					  data.old_allocation.heap_id_mask,
+					  data.old_allocation.flags);
+		if (IS_ERR(dmabuf))
+			return PTR_ERR(dmabuf);
+		mutex_lock(&client->lock);
+		id = idr_alloc(&client->handles, dmabuf, 1, INT_MAX,
+			       GFP_KERNEL);
+		mutex_unlock(&client->lock);
+		if (id < 0) {
+			dma_buf_put(dmabuf);
+			return id;
+		}
+		data.old_allocation.handle = id;
 		break;
 	}
 	case ION_IOC_FREE:
+	{
+		struct ion_legacy_client *client = filp->private_data;
+		struct dma_buf *dmabuf;
+
 		/* libion probes with handle 0 and wants -ENOTTY on new ION */
 		if (!data.handle.handle)
 			return -ENOTTY;
+		if (!client)
+			return -EINVAL;
+		mutex_lock(&client->lock);
+		dmabuf = idr_remove(&client->handles, data.handle.handle);
+		mutex_unlock(&client->lock);
+		if (!dmabuf)
+			return -EINVAL;
+		dma_buf_put(dmabuf);
 		return 0;
+	}
 	case ION_IOC_SHARE:
 	case ION_IOC_MAP:
-		data.fd.fd = data.fd.handle;
+	{
+		struct ion_legacy_client *client = filp->private_data;
+		struct dma_buf *dmabuf;
+		int fd;
+
+		if (!client)
+			return -EINVAL;
+		mutex_lock(&client->lock);
+		dmabuf = idr_find(&client->handles, data.fd.handle);
+		if (!dmabuf) {
+			mutex_unlock(&client->lock);
+			return -EINVAL;
+		}
+		get_dma_buf(dmabuf);
+		mutex_unlock(&client->lock);
+		fd = dma_buf_fd(dmabuf, O_CLOEXEC);
+		if (fd < 0) {
+			dma_buf_put(dmabuf);
+			return fd;
+		}
+		data.fd.fd = fd;
 		break;
+	}
 	case ION_IOC_IMPORT:
-		data.fd.handle = data.fd.fd;
+	{
+		struct ion_legacy_client *client = filp->private_data;
+		struct dma_buf *dmabuf;
+		int id;
+
+		if (!client)
+			return -EINVAL;
+		dmabuf = dma_buf_get(data.fd.fd);
+		if (IS_ERR(dmabuf))
+			return PTR_ERR(dmabuf);
+		mutex_lock(&client->lock);
+		id = idr_alloc(&client->handles, dmabuf, 1, INT_MAX,
+			       GFP_KERNEL);
+		mutex_unlock(&client->lock);
+		if (id < 0) {
+			dma_buf_put(dmabuf);
+			return id;
+		}
+		data.fd.handle = id;
 		break;
+	}
 #endif
 	default:
 		return -ENOTTY;
@@ -254,6 +363,10 @@ static long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 
 static const struct file_operations ion_fops = {
 	.owner          = THIS_MODULE,
+#ifdef CONFIG_ION_LEGACY
+	.open           = ion_open,
+	.release        = ion_release,
+#endif
 	.unlocked_ioctl = ion_ioctl,
 #ifdef CONFIG_COMPAT
 #ifdef CONFIG_ION_LEGACY
