@@ -10,7 +10,7 @@ ksu)  export KBUILD_BUILD_USER=build KBUILD_BUILD_HOST=localhost KBUILD_BUILD_TI
       CFG="--set-str LOCALVERSION -perf+ -e KSU -e KSU_SUSFS -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS -d KSU_MANUAL_HOOK -d KSU_TRACEPOINT_HOOK
            -d KSU_KPROBES_KSUD -d KSU_SUSFS_PRIORITY_UID_FILTER -d KSU_HACK_ARM64_BRANCH_LINK -d KSU_TAMPER_SYSCALL_TABLE -d AKEDORE_KSU_NEXT" ;;
 nosu) export KBUILD_BUILD_USER=umrsrn KBUILD_BUILD_HOST=akedore
-      CFG="-d KSU -d AKEDORE_KSU_NEXT" ;;
+      CFG="-d KSU -d AKEDORE_KSU_NEXT -d NOMOUNT" ;;
 *)    echo "usage: $0 [ksu|nosu]"; exit 1 ;;
 esac
 # drivers/Kconfig reads KernelSU for both variants
