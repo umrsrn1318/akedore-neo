@@ -2393,7 +2393,9 @@ static void __exit nomount_exit(void)
 }
 
 MODULE_LICENSE("GPL");
+#ifdef MODULE
 MODULE_VERSION(NOMOUNT_VERSION);
+#endif
 MODULE_AUTHOR("maxsteeel");
 MODULE_DESCRIPTION("NoMount Path Redirection VFS Subsystem");
 
