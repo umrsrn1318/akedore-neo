@@ -4199,6 +4199,10 @@ static void reg_set_5g_channel_params_for_freq(struct wlan_objmgr_pdev *pdev,
 	max_bw = pdev_priv_obj->cur_chan_list[chan_enum].max_bw;
 	bw_80 = reg_get_bw_value(CH_WIDTH_80MHZ);
 
+	if (ch_params->ch_width == CH_WIDTH_80P80MHZ &&
+	    !ch_params->mhz_freq_seg1)
+		ch_params->ch_width = CH_WIDTH_80MHZ;
+
 	if (ch_params->ch_width == CH_WIDTH_80P80MHZ) {
 		sec_5g_chan_enum =
 			reg_get_chan_enum_for_freq(ch_params->mhz_freq_seg1 -
